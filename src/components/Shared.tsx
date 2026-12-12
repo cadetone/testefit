@@ -1,8 +1,80 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Brand, BrandImageSlot, Lesson } from '../types'
 import { BRAND_IMAGE_SLOTS } from '../types'
 import { loadBrandImageUrl } from '../imageDb'
 import { loadVideoUrl } from '../videoDb'
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace('.', ',')} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
+}
+
+interface UploadButtonProps {
+  /** Texto principal do botão, ex.: "Enviar imagem". */
+  label: string
+  /** Nome acessível completo, quando o rótulo visível é genérico. */
+  ariaLabel?: string
+  /** Formatos aceitos e tamanho máximo, ex.: "PNG/JPG até 5 MB". */
+  hint: string
+  accept: string
+  /** Arquivo escolhido (controlado pelo pai, para limpar após salvar). */
+  file: File | null
+  /** Nome já salvo (ex.: vídeo atual da aula em edição), sem tamanho. */
+  fallbackName?: string
+  onFile: (file: File | null) => void
+}
+
+/**
+ * Botão de upload no padrão do app: o input nativo do navegador
+ * ("Escolher arquivo / Nenhum arquivo escolhido") fica escondido e quem
+ * aparece é um botão grande, com borda tracejada e fundo tingido na cor
+ * da marca, ícone de upload em círculo e o nome + tamanho do arquivo
+ * escolhido. Funciona nos temas claro e escuro, seguindo a paleta.
+ */
+export function UploadButton({ label, ariaLabel, hint, accept, file, fallbackName, onFile }: UploadButtonProps) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <button
+        type="button"
+        className="upload-btn"
+        aria-label={ariaLabel || `${label} (${hint})`}
+        onClick={() => inputRef.current?.click()}
+      >
+        <span className="upload-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 16V4" />
+            <path d="m6 10 6-6 6 6" />
+            <path d="M4 20h16" />
+          </svg>
+        </span>
+        <span className="upload-text">
+          <span className="upload-title">{label}</span>
+          <span className="upload-hint">{hint}</span>
+          {file
+            ? <span className="upload-file">{file.name} · {formatFileSize(file.size)}</span>
+            : fallbackName
+              ? <span className="upload-file">Arquivo atual: {fallbackName}</span>
+              : null}
+        </span>
+      </button>
+      <input
+        ref={inputRef}
+        className="upload-input"
+        type="file"
+        accept={accept}
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={(e) => {
+          onFile(e.target.files?.[0] || null)
+          // Limpa o input para o mesmo arquivo poder ser escolhido de novo.
+          e.target.value = ''
+        }}
+      />
+    </>
+  )
+}
 
 export function SafetyWarning({ brand }: { brand: Brand }) {
   return <div className="warning" role="note">⚠️ {brand.safetyWarning}</div>

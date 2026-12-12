@@ -66,6 +66,11 @@ Na tela de login há o botão **Entrar na demonstração** e o seletor
 - **Vídeo por upload:** o professor envia o arquivo (MP4/WebM/MOV até 50 MB) em
   vez de colar link do YouTube/Vimeo; o aluno assiste dentro do app, sem link
   externo. Aula antiga só com link mostra aviso para enviar o arquivo.
+- **Botões de upload no padrão do app:** vídeo da aula, logo e os 7 espaços de
+  *Imagens do app* usam um botão grande próprio (borda tracejada e fundo
+  tingido na cor da marca, ícone de upload em círculo, formatos/tamanho
+  máximo e nome + tamanho do arquivo escolhido), sem o botão nativo
+  branco/cinza do navegador — bonito nos temas claro e escuro.
 - **Planos por marca:** professor cria/edita/exclui/ativa planos (nome,
   descrição, preço, período mensal/trimestral/anual, benefícios); o aluno vê os
   ativos na Assinatura, com botão **Assinar**.

@@ -5,7 +5,7 @@ import { effectiveRole, emptyProgram, slugify } from '../store'
 import { formatMoney, uid } from '../utils'
 import { MAX_VIDEO_BYTES, saveVideo, validateVideoFile } from '../videoDb'
 import { maskKey } from '../asaas'
-import { BrandImage, categoryName } from './Shared'
+import { BrandImage, UploadButton, categoryName } from './Shared'
 import { applyBrandPalette, derivePalette } from '../theme'
 import { deleteBrandImage, saveBrandImage, validateImageFile } from '../imageDb'
 
@@ -39,6 +39,9 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
   const [template, setTemplate] = useState('60+')
   const [deleteConfirm, setDeleteConfirm] = useState('')
   const [newCategory, setNewCategory] = useState('')
+  // Arquivos escolhidos nos botões de upload (nome + tamanho no botão).
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [slotFiles, setSlotFiles] = useState<Partial<Record<BrandImageSlot, File | null>>>({})
 
   // Plano
   const [editingPlan, setEditingPlan] = useState<Plan | null>(null)
@@ -52,7 +55,7 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
 
   // Mantém o formulário da marca em sincronia ao trocar de marca.
   const [formBrandId, setFormBrandId] = useState(brand.id)
-  if (formBrandId !== brand.id) { setFormBrandId(brand.id); setBrandForm(brand); setAsaasEnv(brand.asaas.env); setDeleteConfirm('') }
+  if (formBrandId !== brand.id) { setFormBrandId(brand.id); setBrandForm(brand); setAsaasEnv(brand.asaas.env); setDeleteConfirm(''); setLogoFile(null); setSlotFiles({}) }
 
   // Prévia ao vivo da paleta: veste a tela inteira; sair sem salvar reverte.
   useEffect(() => {
@@ -116,6 +119,7 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
   }
 
   async function onLogoChange(file: File | null) {
+    setLogoFile(file)
     if (!file) return
     if (file.size > 2 * 1024 * 1024) return fail('A logo precisa ter até 2 MB.')
     const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -200,6 +204,7 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
   }
 
   async function onSlotImageChange(slot: BrandImageSlot, file: File | null) {
+    setSlotFiles((prev) => ({ ...prev, [slot]: file }))
     if (!file) return
     const problem = validateImageFile(file)
     if (problem) return fail(problem)
@@ -212,6 +217,7 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
   }
 
   function hideOrShowSlot(slot: BrandImageSlot) {
+    setSlotFiles((prev) => ({ ...prev, [slot]: null }))
     const state = brandForm.images?.[slot]
     if (state?.mode === 'hidden') {
       setSlotImage(slot, state.fileId ? 'custom' : 'default', state.fileId || '')
@@ -223,6 +229,7 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
   }
 
   function restoreSlotDefault(slot: BrandImageSlot) {
+    setSlotFiles((prev) => ({ ...prev, [slot]: null }))
     const old = brandForm.images?.[slot]?.fileId
     if (old) void deleteBrandImage(old)
     setSlotImage(slot, 'default', '')
@@ -290,10 +297,15 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select></label></div>
           <div className="field">
-            <label>Vídeo da aula (upload, MP4/WebM/MOV até {Math.round(MAX_VIDEO_BYTES / 1024 / 1024)} MB)
-              <input type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" onChange={(e) => setVideoFile(e.target.files?.[0] || null)} />
-            </label>
-            <p className="muted">Sem link do YouTube: o aluno assiste dentro do app. {editing?.videoName ? `Arquivo atual: ${editing.videoName}.` : ''} Nesta versão o arquivo fica guardado neste navegador.</p>
+            <UploadButton
+              label="Enviar vídeo da aula"
+              hint={`MP4, WebM ou MOV · até ${Math.round(MAX_VIDEO_BYTES / 1024 / 1024)} MB`}
+              accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+              file={videoFile}
+              fallbackName={editing?.videoName || undefined}
+              onFile={setVideoFile}
+            />
+            <p className="muted">Sem link do YouTube: o aluno assiste dentro do app. Nesta versão o arquivo fica guardado neste navegador.</p>
           </div>
           <button type="submit" className="btn block">{editing ? 'Salvar aula' : 'Cadastrar aula'}</button>
           {editing && <button type="button" className="btn secondary block" onClick={() => setEditing(null)}>Cancelar edição</button>}
@@ -381,8 +393,16 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
           <div className="field"><label>Aviso de segurança<textarea value={brandForm.safetyWarning} onChange={(e) => setBrandForm({ ...brandForm, safetyWarning: e.target.value })} rows={2} /></label></div>
           <div className="field"><label>Meta semanal (minutos)<input type="number" min={1} value={brandForm.weeklyGoalMin} onChange={(e) => setBrandForm({ ...brandForm, weeklyGoalMin: Number(e.target.value) })} /></label></div>
           <div className="field"><label>WhatsApp (com DDD)<input inputMode="tel" value={brandForm.whatsapp} onChange={(e) => setBrandForm({ ...brandForm, whatsapp: e.target.value })} /></label></div>
-          <div className="field"><label>Logo (imagem até 2 MB)<input type="file" accept="image/*" onChange={(e) => onLogoChange(e.target.files?.[0] || null)} /></label></div>
-          {brandForm.logoDataUrl && <button type="button" className="btn secondary" onClick={() => setBrandForm({ ...brandForm, logoDataUrl: '' })}>Remover logo enviada</button>}
+          <div className="field">
+            <UploadButton
+              label="Enviar imagem da logo"
+              hint="PNG, JPG, WebP, GIF ou SVG · até 2 MB"
+              accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+              file={logoFile}
+              onFile={onLogoChange}
+            />
+          </div>
+          {brandForm.logoDataUrl && <button type="button" className="btn secondary" onClick={() => { setBrandForm({ ...brandForm, logoDataUrl: '' }); setLogoFile(null) }}>Remover logo enviada</button>}
           <button type="submit" className="btn block">Salvar marca</button>
         </form>
 
@@ -397,10 +417,14 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
               <p className="slot-status">{slotStatus(slot.key)}</p>
               <BrandImage brand={brandForm} slot={slot.key} />
               <div className="field">
-                <label>Enviar imagem deste espaço (PNG/JPG/WebP/GIF/SVG até 5 MB)
-                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                    onChange={(e) => onSlotImageChange(slot.key, e.target.files?.[0] || null)} />
-                </label>
+                <UploadButton
+                  label="Enviar imagem"
+                  ariaLabel={`Enviar imagem para ${slot.label} (PNG, JPG, WebP, GIF ou SVG, até 5 MB)`}
+                  hint="PNG, JPG, WebP, GIF ou SVG · até 5 MB"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                  file={slotFiles[slot.key] || null}
+                  onFile={(file) => onSlotImageChange(slot.key, file)}
+                />
               </div>
               <div className="row">
                 <button type="button" className="btn secondary" onClick={() => hideOrShowSlot(slot.key)}>
