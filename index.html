@@ -11,6 +11,11 @@
         if (t) document.documentElement.setAttribute('data-theme', t);
         var f = localStorage.getItem('testefit-font-size');
         if (f !== null) document.documentElement.setAttribute('data-font-size', f);
+        var p = JSON.parse(localStorage.getItem('testefit-palette-vars') || 'null');
+        if (p && p.vars && p.theme === (t || 'light')) {
+          Object.keys(p.vars).forEach(function (k) { document.documentElement.style.setProperty(k, p.vars[k]); });
+          document.documentElement.style.colorScheme = p.theme;
+        }
       } catch (e) {}
     </script>
   </head>

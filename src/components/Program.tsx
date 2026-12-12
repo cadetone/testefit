@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Brand, Db, User } from '../types'
 import { WEEKDAYS, WEEKDAYS_SHORT } from '../types'
 import { dateKey, sameDay, startOfWeek, weekdayIndex } from '../utils'
-import { categoryName } from './Shared'
+import { BrandImage, categoryName } from './Shared'
 
 interface Props { db: Db; brand: Brand; user: User; onOpenLesson: (lessonId: string) => void }
 
@@ -40,12 +40,12 @@ export default function Program({ db, brand, user, onOpenLesson }: Props) {
     <main>
       <div className="row space">
         <h1>Programa</h1>
-        {brand.isDefault && <img src="/marca-60-movimento.webp" className="brand-seal" alt="60+ em movimento" />}
+        <BrandImage brand={brand} slot="programSeal" />
       </div>
       {!hasProgram && (
         <div>
           <p className="empty">O professor ainda não montou o programa da semana.</p>
-          {brand.isDefault && <img src="/marca-movimente-se.webp" className="brand-band brand-band--small" alt="Movimente-se em qualquer lugar!" loading="lazy" />}
+          <BrandImage brand={brand} slot="programEmpty" />
         </div>
       )}
 

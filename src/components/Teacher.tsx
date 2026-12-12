@@ -1,14 +1,16 @@
-import { useState } from 'react'
-import type { Brand, Db, Lesson, Level, Plan, PlanPeriod, User } from '../types'
-import { CATEGORY_TEMPLATES, CATEGORY_TEMPLATE_LABELS, LEVELS, WEEKDAYS } from '../types'
+import { useEffect, useState } from 'react'
+import type { Brand, BrandImageSlot, Db, Lesson, Level, Plan, PlanPeriod, User } from '../types'
+import { BRAND_IMAGE_SLOTS, BRAND_PALETTES, CATEGORY_TEMPLATES, CATEGORY_TEMPLATE_LABELS, LEVELS, WEEKDAYS } from '../types'
 import { effectiveRole, emptyProgram, slugify } from '../store'
 import { formatMoney, uid } from '../utils'
 import { MAX_VIDEO_BYTES, saveVideo, validateVideoFile } from '../videoDb'
 import { maskKey } from '../asaas'
-import { categoryName } from './Shared'
+import { BrandImage, categoryName } from './Shared'
+import { applyBrandPalette, derivePalette } from '../theme'
+import { deleteBrandImage, saveBrandImage, validateImageFile } from '../imageDb'
 
 interface Props {
-  db: Db; brand: Brand; user: User
+  db: Db; brand: Brand; user: User; theme: 'light' | 'dark'
   update: (fn: (db: Db) => Db) => void
   onSwitchBrand: (brandId: string) => void
   onDeleteBrand: (brandId: string) => string
@@ -16,7 +18,7 @@ interface Props {
   onTestAsaas: () => Promise<string>
 }
 
-export default function Teacher({ db, brand, user, update, onSwitchBrand, onDeleteBrand, onDeleteLesson, onTestAsaas }: Props) {
+export default function Teacher({ db, brand, user, theme, update, onSwitchBrand, onDeleteBrand, onDeleteLesson, onTestAsaas }: Props) {
   const isAdmin = effectiveRole(user) === 'admin'
   const lessons = db.lessons.filter((l) => l.brandId === brand.id)
   const categories = db.categories.filter((c) => c.brandId === brand.id)
@@ -51,6 +53,13 @@ export default function Teacher({ db, brand, user, update, onSwitchBrand, onDele
   // Mantém o formulário da marca em sincronia ao trocar de marca.
   const [formBrandId, setFormBrandId] = useState(brand.id)
   if (formBrandId !== brand.id) { setFormBrandId(brand.id); setBrandForm(brand); setAsaasEnv(brand.asaas.env); setDeleteConfirm('') }
+
+  // Prévia ao vivo da paleta: veste a tela inteira; sair sem salvar reverte.
+  useEffect(() => {
+    applyBrandPalette(brandForm, theme)
+    return () => applyBrandPalette(brand, theme)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brandForm.color, brandForm.secondaryColor, brandForm.lightBg, brandForm.darkBg, theme])
 
   function flash(m: string) { setMsg(m); setError('') }
   function fail(m: string) { setError(m); setMsg('') }
@@ -122,7 +131,7 @@ export default function Teacher({ db, brand, user, update, onSwitchBrand, onDele
     const cats = (CATEGORY_TEMPLATES[template] || []).map((name) => ({ id: uid(), brandId: id, name }))
     const newBrand: Brand = {
       id, slug: slugify(newBrandName), name: newBrandName.trim(), slogan: '', audience: '',
-      color: '#1d4ed8', heroTitle: `Bem-vindo ao ${newBrandName.trim()}`, heroText: 'Aulas online no seu ritmo, em casa.',
+      color: '#1d4ed8', secondaryColor: '', lightBg: '', darkBg: '', images: {}, heroTitle: `Bem-vindo ao ${newBrandName.trim()}`, heroText: 'Aulas online no seu ritmo, em casa.',
       safetyWarning: 'Antes de começar, consulte um médico. Pare se sentir dor, tontura ou falta de ar.',
       weeklyGoalMin: 150, whatsapp: '', logoDataUrl: '', ownerId: isAdmin ? null : user.id,
       isDefault: false, asaas: { env: 'sandbox', apiKey: '', lastSyncAt: '', lastSyncMessage: '' },
@@ -144,6 +153,80 @@ export default function Teacher({ db, brand, user, update, onSwitchBrand, onDele
   function deleteBrand() {
     const problem = onDeleteBrand(brand.id)
     if (problem) fail(problem); else { setDeleteConfirm(''); flash('Marca excluída. Você voltou para a marca padrão.') }
+  }
+
+  const derived = derivePalette(brandForm, theme)
+
+  function colorField(
+    label: string,
+    field: 'color' | 'secondaryColor' | 'lightBg' | 'darkBg',
+    resolved: string,
+    allowAuto: boolean,
+  ) {
+    const value = brandForm[field]
+    const automatic = allowAuto && !value
+    return (
+      <div className="color-row" key={field}>
+        <div className="field">
+          <label>{label}
+            <input type="color" value={automatic ? resolved : value} disabled={automatic}
+              onChange={(e) => setBrandForm({ ...brandForm, [field]: e.target.value })} />
+          </label>
+        </div>
+        {allowAuto && (
+          <label className="auto-toggle">
+            <input type="checkbox" checked={automatic}
+              onChange={(e) => setBrandForm({ ...brandForm, [field]: e.target.checked ? '' : resolved })} />
+            Automática
+          </label>
+        )}
+      </div>
+    )
+  }
+
+  function slotStatus(slot: BrandImageSlot): string {
+    const state = brandForm.images?.[slot]
+    if (state?.mode === 'hidden') return 'Oculta — não aparece no app.'
+    if (state?.mode === 'custom') return 'Personalizada — imagem enviada por você.'
+    return brand.isDefault
+      ? 'Padrão — imagem do StayFit60+.'
+      : 'Sem imagem — esta marca não mostra imagem do StayFit60+.'
+  }
+
+  function setSlotImage(slot: BrandImageSlot, mode: 'default' | 'custom' | 'hidden', fileId: string) {
+    const images = { ...(brandForm.images || {}), [slot]: { mode, fileId } }
+    setBrandForm({ ...brandForm, images })
+    update((prev) => ({ ...prev, brands: prev.brands.map((b) => (b.id === brand.id ? { ...b, images } : b)) }))
+  }
+
+  async function onSlotImageChange(slot: BrandImageSlot, file: File | null) {
+    if (!file) return
+    const problem = validateImageFile(file)
+    if (problem) return fail(problem)
+    const fileId = `brandimg-${brand.id}-${slot}-${uid()}`
+    try { await saveBrandImage(fileId, file) } catch { return fail('Não foi possível guardar a imagem neste navegador. Verifique o espaço disponível.') }
+    const old = brandForm.images?.[slot]?.fileId
+    if (old && old !== fileId) void deleteBrandImage(old)
+    setSlotImage(slot, 'custom', fileId)
+    flash('Imagem salva. Ela já aparece no app desta marca.')
+  }
+
+  function hideOrShowSlot(slot: BrandImageSlot) {
+    const state = brandForm.images?.[slot]
+    if (state?.mode === 'hidden') {
+      setSlotImage(slot, state.fileId ? 'custom' : 'default', state.fileId || '')
+      flash('Imagem visível de novo.')
+    } else {
+      setSlotImage(slot, 'hidden', state?.fileId || '')
+      flash('Imagem oculta neste espaço.')
+    }
+  }
+
+  function restoreSlotDefault(slot: BrandImageSlot) {
+    const old = brandForm.images?.[slot]?.fileId
+    if (old) void deleteBrandImage(old)
+    setSlotImage(slot, 'default', '')
+    flash(brand.isDefault ? 'Imagem padrão restaurada.' : 'Voltou ao padrão: sem imagem nesta marca.')
   }
 
   function savePlan(e: React.FormEvent) {
@@ -267,7 +350,32 @@ export default function Teacher({ db, brand, user, update, onSwitchBrand, onDele
           <div className="field"><label>Nome<input value={brandForm.name} onChange={(e) => setBrandForm({ ...brandForm, name: e.target.value })} /></label></div>
           <div className="field"><label>Slogan<input value={brandForm.slogan} onChange={(e) => setBrandForm({ ...brandForm, slogan: e.target.value })} /></label></div>
           <div className="field"><label>Público-alvo<input value={brandForm.audience} onChange={(e) => setBrandForm({ ...brandForm, audience: e.target.value })} /></label></div>
-          <div className="field"><label>Cor principal<input type="color" value={brandForm.color} onChange={(e) => setBrandForm({ ...brandForm, color: e.target.value })} /></label></div>
+          <h3>Paleta de cores</h3>
+          <p className="muted">A paleta veste o app inteiro — fundo, cartões, textos, bordas, botões e navegação — nos temas claro e escuro. A prévia é ao vivo; sair sem salvar reverte.</p>
+          <div className="palette-grid" role="group" aria-label="Paletas prontas">
+            {BRAND_PALETTES.map((palette) => {
+              const active = brandForm.color === palette.color
+                && brandForm.secondaryColor === palette.secondaryColor
+                && brandForm.lightBg === palette.lightBg
+                && brandForm.darkBg === palette.darkBg
+              return (
+                <button type="button" key={palette.name} className={active ? 'palette-btn active' : 'palette-btn'}
+                  onClick={() => setBrandForm({ ...brandForm, color: palette.color, secondaryColor: palette.secondaryColor, lightBg: palette.lightBg, darkBg: palette.darkBg })}>
+                  <span className="palette-swatches" aria-hidden="true">
+                    <span style={{ background: palette.color }} />
+                    <span style={{ background: palette.secondaryColor }} />
+                    <span style={{ background: palette.lightBg }} />
+                    <span style={{ background: palette.darkBg }} />
+                  </span>
+                  {palette.name}
+                </button>
+              )
+            })}
+          </div>
+          {colorField('Cor principal', 'color', derived.main, false)}
+          {colorField('Cor secundária', 'secondaryColor', derived.secondary, true)}
+          {colorField('Fundo do tema claro', 'lightBg', derived.lightBg, true)}
+          {colorField('Fundo do tema escuro', 'darkBg', derived.darkBg, true)}
           <div className="field"><label>Título da tela inicial<input value={brandForm.heroTitle} onChange={(e) => setBrandForm({ ...brandForm, heroTitle: e.target.value })} /></label></div>
           <div className="field"><label>Texto da tela inicial<textarea value={brandForm.heroText} onChange={(e) => setBrandForm({ ...brandForm, heroText: e.target.value })} rows={2} /></label></div>
           <div className="field"><label>Aviso de segurança<textarea value={brandForm.safetyWarning} onChange={(e) => setBrandForm({ ...brandForm, safetyWarning: e.target.value })} rows={2} /></label></div>
@@ -277,6 +385,34 @@ export default function Teacher({ db, brand, user, update, onSwitchBrand, onDele
           {brandForm.logoDataUrl && <button type="button" className="btn secondary" onClick={() => setBrandForm({ ...brandForm, logoDataUrl: '' })}>Remover logo enviada</button>}
           <button type="submit" className="btn block">Salvar marca</button>
         </form>
+
+        <h3>Imagens do app</h3>
+        <p className="muted">Cada espaço onde entra imagem da marca pode receber a sua imagem, ficar oculto ou voltar ao padrão.
+          Nesta versão a imagem enviada fica guardada neste navegador (IndexedDB, até 5 MB).</p>
+        {BRAND_IMAGE_SLOTS.map((slot) => {
+          const state = brandForm.images?.[slot.key]
+          return (
+            <div className="image-slot" key={slot.key}>
+              <p><strong>{slot.label}</strong><br /><span className="muted">{slot.where}</span></p>
+              <p className="slot-status">{slotStatus(slot.key)}</p>
+              <BrandImage brand={brandForm} slot={slot.key} />
+              <div className="field">
+                <label>Enviar imagem deste espaço (PNG/JPG/WebP/GIF/SVG até 5 MB)
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                    onChange={(e) => onSlotImageChange(slot.key, e.target.files?.[0] || null)} />
+                </label>
+              </div>
+              <div className="row">
+                <button type="button" className="btn secondary" onClick={() => hideOrShowSlot(slot.key)}>
+                  {state?.mode === 'hidden' ? 'Mostrar' : 'Ocultar'}
+                </button>
+                <button type="button" className="btn secondary" onClick={() => restoreSlotDefault(slot.key)}>
+                  Voltar à padrão
+                </button>
+              </div>
+            </div>
+          )
+        })}
 
         <h3>Criar nova marca</h3>
         <form onSubmit={createBrand}>

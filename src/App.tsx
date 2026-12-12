@@ -13,6 +13,8 @@ import type { Brand, Db, Plan, User } from './types'
 import { DEFAULT_BRAND_ID } from './types'
 import { createAsaasSubscription, testAsaasKey } from './asaas'
 import { deleteVideo } from './videoDb'
+import { deleteBrandImage } from './imageDb'
+import { applyBrandPalette } from './theme'
 import { whatsappLink } from './utils'
 
 type View = 'aulas' | 'programa' | 'professor'
@@ -55,10 +57,11 @@ export default function App() {
     return db.brands.find((b) => b.id === wanted) || db.brands.find((b) => b.isDefault) || db.brands[0]
   }, [db.brands, user, isAdmin, activeBrandId])
 
+  // Paleta da marca no app inteiro, nos dois temas (paridade com o Muse).
   useEffect(() => {
-    document.documentElement.style.setProperty('--brand', brand?.color || '#1d4ed8')
+    if (brand) applyBrandPalette(brand, theme, true)
     document.title = brand ? `${brand.name} · TesteFit` : 'TesteFit'
-  }, [brand])
+  }, [brand, theme])
 
   function update(fn: (db: Db) => Db) {
     if (!canTeach(user)) { setNotice('Apenas o professor pode fazer isso.'); return }
@@ -110,6 +113,7 @@ export default function App() {
       return `Não foi possível excluir: esta marca tem ${lessons.length} aula(s) e ${students.length} aluno(s). Exclua/mova as aulas e os alunos antes.`
     }
     lessons.forEach((l) => { if (l.videoFileId) void deleteVideo(l.videoFileId) })
+    Object.values(target.images || {}).forEach((img) => { if (img?.fileId) void deleteBrandImage(img.fileId) })
     setDb((prev) => ({
       ...prev,
       brands: prev.brands.filter((b) => b.id !== brandId),
@@ -203,7 +207,7 @@ export default function App() {
         }} />
       )}
       {view === 'professor' && canTeach(user) && (
-        <Teacher db={db} brand={brand} user={user} update={update} onSwitchBrand={setActiveBrandId}
+        <Teacher db={db} brand={brand} user={user} theme={theme} update={update} onSwitchBrand={setActiveBrandId}
           onDeleteBrand={deleteBrand} onDeleteLesson={deleteLesson} onTestAsaas={testAsaas} />
       )}
 

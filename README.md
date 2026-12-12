@@ -46,6 +46,19 @@ Na tela de login há o botão **Entrar na demonstração** e o seletor
   programa, planos e WhatsApp. Professor cria a própria marca com modelos de
   categorias (60+, musculação, emagrecimento, pilates/yoga ou em branco);
   administrador cria e alterna entre marcas.
+- **Paleta da marca em tudo:** em *Minha marca*, 8 paletas prontas ou ajuste de
+  cor principal, secundária, fundo claro e fundo escuro (o que ficar em
+  "automática" deriva da cor principal), com prévia ao vivo. Fundo, cartões,
+  textos, bordas, botões, navegação, selos e calendário acompanham a paleta
+  nos temas claro e escuro, com contraste legível — sem azul/preto/branco fixo
+  sobrando. O tema escuro segue o visual do Muse: fundo quase-preto tingido
+  pela marca, cartões um degrau acima e texto quase-branco.
+- **Imagens do app editáveis:** os 7 espaços de imagem (login, tela inicial ×2,
+  tela da aula, Assinatura, selo do Programa e programa vazio) aceitam imagem
+  própria por marca, ocultar ou voltar à padrão, em *Minha marca > Imagens do
+  app*. Marca sem imagem enviada não mostra imagem do StayFit60+. Nesta versão
+  as imagens enviadas ficam no **IndexedDB** deste navegador (até 5 MB cada);
+  em produção devem ir para storage (Supabase Storage/S3).
 - **Excluir marca:** botão **Excluir esta marca** em *Minha marca*, com
   confirmação digitando o nome, aviso de aulas/alunos/professores, marca padrão
   protegida e retorno de quem estava nela para a marca padrão. Marca com aulas
@@ -92,9 +105,10 @@ sincronizar**. Só depois troque para produção.
 - **Banco local por navegador:** contas, marcas, aulas, planos e progresso
   ficam no `localStorage` deste navegador. Cada aparelho tem os seus dados;
   nada sincroniza entre celular do aluno e computador do professor.
-- **Vídeos no IndexedDB:** os arquivos enviados ficam guardados neste
-  navegador (até 50 MB cada). Em produção, devem ir para um serviço de vídeo
-  (Cloudflare Stream, Bunny) ou storage (Supabase Storage/S3) com URL assinada.
+- **Vídeos e imagens no IndexedDB:** os arquivos enviados ficam guardados neste
+  navegador (vídeos até 50 MB, imagens da marca até 5 MB). Em produção, devem
+  ir para um serviço de vídeo (Cloudflare Stream, Bunny) ou storage (Supabase
+  Storage/S3) com URL assinada/pública por marca.
 - **Senha:** hash simples de demonstração. Em produção, autenticação de verdade
   no servidor (bcrypt/argon2).
 - **Próximo passo de produção:** banco compartilhado (ex.: Supabase) + backend
@@ -110,6 +124,8 @@ src/
   store.ts       banco local, seed (marca padrão + demo), sessão, papéis
   types.ts       Brand, Category, User, Lesson, Plan, Subscription, Payment…
   videoDb.ts     upload/player de vídeo via IndexedDB (50 MB)
+  imageDb.ts     imagens editáveis da marca via IndexedDB (5 MB)
+  theme.ts       paleta da marca derivada p/ claro+escuro com contraste
   asaas.ts       integração Asaas modelada + webhook
   components/    Auth, Student, Teacher (Minha marca/planos/Asaas), Program,
                  Shared, Controls

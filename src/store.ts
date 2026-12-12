@@ -16,7 +16,7 @@ export function defaultBrand(): Brand {
   return {
     id: DEFAULT_BRAND_ID, slug: 'stayfit60', name: 'StayFit60+',
     slogan: 'Mais movimento. Mais vida.', audience: 'Pessoas com mais de 60 anos',
-    color: '#1d4ed8', heroTitle: 'Treino funcional em casa, no seu ritmo',
+    color: '#1d4ed8', secondaryColor: '#0ea5e9', lightBg: '#f4f7ff', darkBg: '#0b0b0f', images: {}, heroTitle: 'Treino funcional em casa, no seu ritmo',
     heroText: 'Aulas online para você se manter ativo, saudável e feliz.',
     safetyWarning: 'Antes de começar, consulte um médico. Faça os exercícios com uma cadeira firme como apoio e pare se sentir dor, tontura ou falta de ar.',
     weeklyGoalMin: 150, whatsapp: '', logoDataUrl: '', ownerId: null,
@@ -42,6 +42,14 @@ export function emptyProgram(brandId: string) {
 export function ensureSeed(db: Db): Db {
   const now = new Date()
   if (!db.brands.some((b) => b.id === DEFAULT_BRAND_ID)) db.brands.unshift(defaultBrand())
+  // Migração: marcas antigas ganham paleta/imagens editáveis sem perder nada.
+  db.brands = db.brands.map((b) => ({
+    ...b,
+    secondaryColor: b.secondaryColor ?? '',
+    lightBg: b.lightBg ?? '',
+    darkBg: b.darkBg ?? '',
+    images: b.images ?? {},
+  }))
   DEMO_CATEGORIES.forEach((name, i) => {
     const id = `cat-stayfit60-${i}`
     if (!db.categories.some((c) => c.id === id)) db.categories.push({ id, brandId: DEFAULT_BRAND_ID, name })

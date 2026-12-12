@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Brand, Db, User } from '../types'
 import { DEMO_EMAIL, DEMO_PASSWORD, effectiveRole } from '../store'
 import { digitsOnly, formatPhone, hashPassword, uid, whatsappLink } from '../utils'
-import { BrandLogo, SafetyWarning } from './Shared'
+import { BrandImage, BrandLogo, SafetyWarning } from './Shared'
 
 interface Props {
   db: Db
@@ -119,7 +119,7 @@ export default function Auth({ db, brand, onSelectBrand, onLogin, onRegister }: 
       {brand.whatsapp && (
         <p><a className="btn secondary" href={whatsappLink(brand.whatsapp)} target="_blank" rel="noreferrer">Falar com o professor no WhatsApp</a></p>
       )}
-      {brand.isDefault && <img src="/marca-casal.webp" className="brand-band" alt="Casal de idosos treinando — Treino funcional online" loading="lazy" />}
+      <BrandImage brand={brand} slot="login" />
     </main>
   )
 }

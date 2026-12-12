@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { Brand, Lesson } from '../types'
+import type { Brand, BrandImageSlot, Lesson } from '../types'
+import { BRAND_IMAGE_SLOTS } from '../types'
+import { loadBrandImageUrl } from '../imageDb'
 import { loadVideoUrl } from '../videoDb'
 
 export function SafetyWarning({ brand }: { brand: Brand }) {
@@ -27,7 +29,7 @@ export function BrandLogo({ brand, small }: { brand: Brand; small?: boolean }) {
       <img src="/logo-stayfit60-dark.png" className={(small ? 'brand-logo small' : 'brand-logo') + ' brand-logo--dark'} alt="" aria-hidden="true" />
     </>)
   }
-  return <span className="brand-wordmark" style={{ color: brand.color }}>{brand.name}</span>
+  return <span className="brand-wordmark">{brand.name}</span>
 }
 
 /** Player interno: vídeo enviado pelo professor, sem link externo. */
@@ -57,4 +59,34 @@ export function LessonVideo({ lesson }: { lesson: Lesson }) {
 
 export function categoryName(db: { categories: { id: string; name: string }[] }, lesson: Lesson): string {
   return db.categories.find((c) => c.id === lesson.categoryId)?.name || 'Aula'
+}
+
+/**
+ * Imagem editável da marca num dos 7 espaços ("Imagens do app").
+ * Personalizada vem do IndexedDB; oculta não aparece; padrão só existe
+ * para a marca padrão (StayFit60+) — outra marca sem imagem enviada
+ * NUNCA mostra imagem do StayFit60+.
+ */
+export function BrandImage({ brand, slot }: { brand: Brand; slot: BrandImageSlot }) {
+  const meta = BRAND_IMAGE_SLOTS.find((x) => x.key === slot)
+  const state = brand.images?.[slot]
+  const [customUrl, setCustomUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true; let objectUrl: string | null = null
+    if (state?.mode === 'custom' && state.fileId) {
+      loadBrandImageUrl(state.fileId).then((u) => {
+        if (!alive) { if (u) URL.revokeObjectURL(u); return }
+        objectUrl = u; setCustomUrl(u)
+      })
+    } else setCustomUrl(null)
+    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl) }
+  }, [state?.mode, state?.fileId])
+  if (!meta || state?.mode === 'hidden') return null
+  if (state?.mode === 'custom') {
+    return customUrl
+      ? <img src={customUrl} className={meta.className} alt={meta.alt} loading="lazy" />
+      : null
+  }
+  if (!brand.isDefault) return null
+  return <img src={meta.defaultSrc} className={meta.className} alt={meta.alt} loading="lazy" />
 }

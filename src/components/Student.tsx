@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Brand, Db, Plan, User } from '../types'
 import { WEEKDAYS, WEEKDAYS_SHORT } from '../types'
 import { endOfWeek, formatMoney, startOfWeek, weekdayIndex, whatsappLink } from '../utils'
-import { LessonVideo, ProgressRing, SafetyWarning, categoryName } from './Shared'
+import { BrandImage, LessonVideo, ProgressRing, SafetyWarning, categoryName } from './Shared'
 
 interface Props {
   db: Db; brand: Brand; user: User
@@ -62,7 +62,7 @@ export default function Student({ db, brand, user, onComplete, onOpenProgram, on
         <LessonVideo lesson={openLesson} />
         {!done && <button type="button" className="btn block" onClick={() => onComplete(openLesson.id)}>Terminei esta aula</button>}
         {done && <p className="success">✓ Aula concluída. Muito bem!</p>}
-        {brand.isDefault && <img src="/marca-treino-saude.webp" className="brand-band brand-band--small" alt="Treino Funcional, Aulas Online, Mais Saúde" loading="lazy" />}
+        <BrandImage brand={brand} slot="lesson" />
       </main>
     )
   }
@@ -103,7 +103,7 @@ export default function Student({ db, brand, user, onComplete, onOpenProgram, on
         <button type="button" className="btn secondary" onClick={onOpenProgram}>Ver o calendário do mês →</button>
       </section>
 
-      {brand.isDefault && <img src="/marca-mulher-halteres.webp" className="brand-band brand-band--560" alt="Envelheça com saúde, através do movimento!" loading="lazy" />}
+      <BrandImage brand={brand} slot="homeBand" />
 
       <h2>Treine o corpo todo, em casa</h2>
       <div className="filters" role="group" aria-label="Filtrar por categoria">
@@ -133,7 +133,7 @@ export default function Student({ db, brand, user, onComplete, onOpenProgram, on
 
       <section aria-label="Assinatura">
         <h2>Assinatura</h2>
-        {brand.isDefault && <img src="/marca-bem-estar.webp" className="brand-band brand-band--420" alt="Seu bem-estar em primeiro lugar" loading="lazy" />}
+        <BrandImage brand={brand} slot="subscription" />
         {subMsg && <p className="success" role="status">{subMsg}</p>}
         {subError && <p className="error" role="alert">{subError}</p>}
         {mySubs.length > 0 && (
@@ -160,7 +160,7 @@ export default function Student({ db, brand, user, onComplete, onOpenProgram, on
         )}
       </section>
 
-      {brand.isDefault && <img src="/marca-corpo-ativo.webp" className="brand-band brand-band--small" alt="Corpo ativo, mente forte, vida melhor!" loading="lazy" />}
+      <BrandImage brand={brand} slot="homeClosing" />
     </main>
   )
 }
