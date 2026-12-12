@@ -109,7 +109,7 @@ export function derivePalette(
       '--hero-sub': mix(onColor(brandBg), brandBg, 0.18),
       '--input-bg': card, '--nav-bg': card,
       '--success': '#15803d', '--success-bg': '#dcfce7',
-      '--danger': '#b91c1c', '--danger-bg': '#fee2e2', '--danger-text': '#7f1d1d',
+      '--danger': '#b91c1c', '--danger-solid': '#b91c1c', '--danger-solid-hover': '#991b1b', '--danger-solid-text': '#ffffff', '--danger-bg': '#fee2e2', '--danger-text': '#7f1d1d',
       '--warning-bg': '#fff7cc', '--warning-text': '#5b4a00', '--warning-border': '#e5c200',
       '--shadow': '0 2px 8px rgba(0,0,0,0.08)',
     }
@@ -140,7 +140,7 @@ export function derivePalette(
       '--hero-sub': mix(onColor(brandBg), brandBg, 0.18),
       '--input-bg': surface, '--nav-bg': surface,
       '--success': '#4ade80', '--success-bg': '#12351f',
-      '--danger': '#f87171', '--danger-bg': '#450a0a', '--danger-text': '#fecaca',
+      '--danger': '#f87171', '--danger-solid': '#dc2626', '--danger-solid-hover': '#b91c1c', '--danger-solid-text': '#ffffff', '--danger-bg': '#450a0a', '--danger-text': '#fecaca',
       '--warning-bg': '#332d00', '--warning-text': '#ffe98a', '--warning-border': '#8a7a00',
       '--shadow': '0 2px 10px rgba(0,0,0,0.45)',
     }

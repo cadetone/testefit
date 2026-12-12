@@ -318,10 +318,10 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
             <div><span className="badge">{categoryName(db, l)}</span><span className="badge">{l.durationMin} min</span><span className="badge">{l.level}</span>
               <span className="badge">{l.videoFileId ? `Vídeo: ${l.videoName || 'enviado'}` : l.videoUrl ? 'Link antigo — envie o arquivo' : 'Sem vídeo'}</span></div>
             <div className="row">
-              <button type="button" className="btn secondary" onClick={() => editLesson(l)}>Editar</button>
-              <button type="button" className="btn secondary" disabled={i === 0} onClick={() => moveLesson(l.id, -1)}>↑</button>
-              <button type="button" className="btn secondary" disabled={i === lessons.length - 1} onClick={() => moveLesson(l.id, 1)}>↓</button>
-              <button type="button" className="btn danger" onClick={() => { if (confirm(`Excluir a aula "${l.title}"?`)) onDeleteLesson(l.id) }}>Excluir</button>
+              <button type="button" className="btn secondary small" onClick={() => editLesson(l)}>Editar</button>
+              <button type="button" className="btn secondary small" aria-label="Mover aula para cima" disabled={i === 0} onClick={() => moveLesson(l.id, -1)}>↑</button>
+              <button type="button" className="btn secondary small" aria-label="Mover aula para baixo" disabled={i === lessons.length - 1} onClick={() => moveLesson(l.id, 1)}>↓</button>
+              <button type="button" className="btn danger small" onClick={() => { if (confirm(`Excluir a aula "${l.title}"?`)) onDeleteLesson(l.id) }}>Excluir</button>
             </div>
           </article>
         ))}
@@ -343,13 +343,27 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
 
       <section className="card" aria-label="Categorias">
         <h2>Categorias</h2>
-        {categories.map((c) => (
-          <div className="row space" key={c.id}><p>{c.name} ({lessons.filter((l) => l.categoryId === c.id).length} aulas)</p>
-            <button type="button" className="btn danger" onClick={() => {
-              if (lessons.some((l) => l.categoryId === c.id)) return fail('Esta categoria tem aulas. Mova as aulas antes de excluir.')
-              update((prev) => ({ ...prev, categories: prev.categories.filter((x) => x.id !== c.id) }))
-            }}>Excluir</button></div>
-        ))}
+        {categories.length === 0
+          ? <p className="empty">Nenhuma categoria ainda.</p>
+          : (
+            <div className="list-stack">
+              {categories.map((c) => {
+                const count = lessons.filter((l) => l.categoryId === c.id).length
+                return (
+                  <div className="list-row" key={c.id}>
+                    <div className="list-row-main">
+                      <span className="list-row-name">{c.name}</span>
+                      <span className="list-row-meta">{count} {count === 1 ? 'aula' : 'aulas'}</span>
+                    </div>
+                    <button type="button" className="btn danger small" aria-label={`Excluir categoria ${c.name}`} onClick={() => {
+                      if (lessons.some((l) => l.categoryId === c.id)) return fail('Esta categoria tem aulas. Mova as aulas antes de excluir.')
+                      update((prev) => ({ ...prev, categories: prev.categories.filter((x) => x.id !== c.id) }))
+                    }}>Excluir</button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
         <form onSubmit={(e) => { e.preventDefault(); if (!newCategory.trim()) return; update((prev) => ({ ...prev, categories: [...prev.categories, { id: uid(), brandId: brand.id, name: newCategory.trim() }] })); setNewCategory('') }}>
           <div className="field"><label>Nova categoria<input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} /></label></div>
           <button type="submit" className="btn">Adicionar categoria</button>
@@ -482,8 +496,8 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
             <div className="lesson-title">{p.name} — {formatMoney(String(p.price))}/{p.period} {p.active ? '' : '(inativo)'}</div>
             <p className="muted">{p.description}</p>
             <div className="row">
-              <button type="button" className="btn secondary" onClick={() => { setEditingPlan(p); setPlanName(p.name); setPlanDesc(p.description); setPlanPrice(String(p.price).replace('.', ',')); setPlanPeriod(p.period); setPlanBenefits(p.benefits.join('\n')); setPlanActive(p.active) }}>Editar</button>
-              <button type="button" className="btn danger" onClick={() => { if (confirm(`Excluir o plano "${p.name}"?`)) update((prev) => ({ ...prev, plans: prev.plans.filter((x) => x.id !== p.id) })) }}>Excluir</button>
+              <button type="button" className="btn secondary small" onClick={() => { setEditingPlan(p); setPlanName(p.name); setPlanDesc(p.description); setPlanPrice(String(p.price).replace('.', ',')); setPlanPeriod(p.period); setPlanBenefits(p.benefits.join('\n')); setPlanActive(p.active) }}>Editar</button>
+              <button type="button" className="btn danger small" onClick={() => { if (confirm(`Excluir o plano "${p.name}"?`)) update((prev) => ({ ...prev, plans: prev.plans.filter((x) => x.id !== p.id) })) }}>Excluir</button>
             </div>
           </article>
         ))}
@@ -510,11 +524,23 @@ export default function Teacher({ db, brand, user, theme, update, onSwitchBrand,
         <h3>Assinaturas e pagamentos</h3>
         {db.subscriptions.filter((s) => s.brandId === brand.id).length === 0
           ? <p className="empty">Nenhuma assinatura ainda.</p>
-          : db.subscriptions.filter((s) => s.brandId === brand.id).map((s) => {
-            const plan = db.plans.find((p) => p.id === s.planId)
-            const student = db.users.find((u) => u.id === s.userId)
-            return <p key={s.id}><strong>{student?.name || 'Aluno'}</strong> — {plan?.name || 'Plano'}: {s.status}</p>
-          })}
+          : (
+            <div className="list-stack">
+              {db.subscriptions.filter((s) => s.brandId === brand.id).map((s) => {
+                const plan = db.plans.find((p) => p.id === s.planId)
+                const student = db.users.find((u) => u.id === s.userId)
+                return (
+                  <div className="list-row" key={s.id}>
+                    <div className="list-row-main">
+                      <span className="list-row-name">{student?.name || 'Aluno'}</span>
+                      <span className="list-row-meta">{plan?.name || 'Plano'}</span>
+                    </div>
+                    <span className="badge">{s.status}</span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
       </section>
     </main>
   )

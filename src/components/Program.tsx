@@ -51,19 +51,23 @@ export default function Program({ db, brand, user, onOpenLesson }: Props) {
 
       <section className="card" aria-label="Semana atual">
         <h2>Esta semana</h2>
+        <div className="list-stack">
         {WEEKDAYS.map((day, i) => {
           const date = new Date(monday); date.setDate(monday.getDate() + i)
           const p = program.find((x) => x.dayIndex === i)
           const lesson = p?.lessonId ? lessons.find((l) => l.id === p.lessonId) : null
           const done = lesson ? db.progress.some((x) => x.userId === user.id && x.lessonId === lesson.id && sameDay(new Date(x.completedAt), date)) : false
           return (
-            <div className="row space" key={day}>
-              <p><strong>{day} {date.getDate()}</strong>{i === todayIdx ? ' (hoje)' : ''}<br />
-                {lesson ? `${lesson.title} · ${categoryName(db, lesson)}` : 'Descanso'} {done && <span className="badge done">Feito ✓</span>}</p>
-              {lesson && <button type="button" className="btn" onClick={() => onOpenLesson(lesson.id)}>Assistir</button>}
+            <div className="list-row" key={day}>
+              <div className="list-row-main">
+                <span className="list-row-name">{day} {date.getDate()}{i === todayIdx ? ' (hoje)' : ''}</span>
+                <span className="list-row-meta">{lesson ? `${lesson.title} · ${categoryName(db, lesson)}` : 'Descanso'} {done && <span className="badge done">Feito ✓</span>}</span>
+              </div>
+              {lesson && <button type="button" className="btn small" onClick={() => onOpenLesson(lesson.id)}>Assistir</button>}
             </div>
           )
         })}
+        </div>
       </section>
 
       <section className="card calendar" aria-label="Calendário do mês">
